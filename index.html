@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Snapchat</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👻</text></svg>">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --snap-yellow: #FFFC00;
+    --snap-yellow-dark: #E6E300;
+    --snap-black: #000000;
+    --snap-dark: #1a1a1a;
+    --snap-gray: #8a8a8a;
+    --snap-light-gray: #f5f5f5;
+    --snap-white: #ffffff;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+    font-family: -apple-system, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ── APP SHELL ── */
+  #app {
+    width: 100%;
+    height: 100dvh;
+    position: relative;
+    overflow: hidden;
+    background: #000;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: opacity 0.25s ease;
+  }
+
+  .screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* ── CAMERA SCREEN ── */
+  #camera-screen {
+    background: #1a1a1a;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #camera-viewfinder {
+    flex: 1;
+    background: linear-gradient(180deg, #1a1a1a 0%, #2a2a2a 100%);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .viewfinder-overlay {
+    position: absolute;
+    inset: 0;
+    background: 
+      linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.4) 100%);
+    pointer-events: none;
+  }
+
+  .camera-ghost {
+    font-size: 80px;
+    opacity: 0.15;
+    animation: ghostPulse 3s ease-in-out infinite;
+  }
+
+  @keyframes ghostPulse {
+    0%, 100% { transform: scale(1); opacity: 0.15; }
+    50% { transform: scale(1.05); opacity: 0.2; }
+  }
+
+  /* Top bar */
+  .camera-top {
+    position: absolute;
+    top: calc(var(--safe-top) + 12px);
+    left: 0; right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 10;
+  }
+
+  .top-icon-btn {
+    width: 40px; height: 40px;
+    border: none; background: rgba(0,0,0,0.3);
+    border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .top-icon-btn svg { width: 22px; height: 22px; fill: white; }
+
+  .camera-search-pill {
+    background: rgba(0,0,0,0.35);
+    backdrop-filter: blur(8px);
+    border-radius: 20px;
+    padding: 8px 16px;
+    display: flex; align-items: center; gap: 8px;
+    cursor: pointer;
+    color: rgba(255,255,255,0.85);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  /* Bottom capture area */
+  .camera-bottom {
+    position: absolute;
+    bottom: calc(var(--safe-bottom) + 0px);
+    left: 0; right: 0;
+    padding: 20px 20px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.6));
+  }
+
+  .capture-btn {
+    width: 74px; height: 74px;
+    border-radius: 50%;
+    border: 4px solid white;
+    background: rgba(255,255,255,0.25);
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.1s;
+    backdrop-filter: blur(4px);
+  }
+
+  .capture-btn:active { transform: scale(0.94); }
+
+  .capture-btn::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: white;
+    opacity: 0.9;
+  }
+
+  .side-cam-btn {
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+
+  .side-cam-btn svg { width: 22px; height: 22px; fill: white; }
+
+  /* Bottom nav */
+  #bottom-nav {
+    position: absolute;
+    bottom: 0;
+    left: 0; right: 0;
+    height: calc(64px + var(--safe-bottom));
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-around;
+    padding-top: 8px;
+    padding-bottom: var(--safe-bottom);
+    border-top: 0.5px solid rgba(255,255,255,0.08);
+    z-index: 100;
+  }
+
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    padding: 4px 12px;
+    border-radius: 10px;
+    transition: opacity 0.15s;
+    min-width: 50px;
+  }
+
+  .nav-item:active { opacity: 0.6; }
+  .nav-item.active svg, .nav-item.active span { opacity: 1; }
+
+  .nav-item svg {
+    width: 24px; height: 24px;
+    fill: rgba(255,255,255,0.5);
+    transition: fill 0.15s;
+  }
+
+  .nav-item.active svg { fill: white; }
+
+  .nav-item span {
+    font-size: 10px;
+    color: rgba(255,255,255,0.5);
+    font-weight: 500;
+    letter-spacing: 0.2px;
+  }
+
+  .nav-item.active span { color: white; }
+
+  .nav-camera {
+    position: relative;
+    top: -4px;
+  }
+
+  .snap-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--snap-yellow);
+    margin: 0 auto;
+    margin-top: 2px;
+  }
+
+  /* ── STORIES SCREEN ── */
+  #stories-screen {
+    background: var(--snap-black);
+    display: flex;
+    flex-direction: column;
+    color: white;
+  }
+
+  .stories-header {
+    padding: calc(var(--safe-top) + 16px) 20px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .stories-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .stories-search-row {
+    padding: 0 16px 12px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .stories-search-input {
+    flex: 1;
+    background: rgba(255,255,255,0.1);
+    border: none;
+    border-radius: 22px;
+    padding: 10px 16px;
+    color: white;
+    font-size: 14px;
+    outline: none;
+  }
+
+  .stories-search-input::placeholder { color: rgba(255,255,255,0.4); }
+
+  .stories-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 0 80px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .stories-content::-webkit-scrollbar { display: none; }
+
+  /* Stories row */
+  .stories-row {
+    display: flex;
+    gap: 12px;
+    padding: 8px 16px 16px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .stories-row::-webkit-scrollbar { display: none; }
+
+  .story-bubble {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  .story-avatar-wrap {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    padding: 2px;
+    background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+    position: relative;
+  }
+
+  .story-avatar-wrap.viewed {
+    background: #444;
+  }
+
+  .story-avatar-wrap.sponsored {
+    background: linear-gradient(45deg, var(--snap-yellow), #ffaa00);
+  }
+
+  .story-avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: #2a2a2a;
+    border: 2px solid black;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    overflow: hidden;
+    object-fit: cover;
+  }
+
+  .story-name {
+    font-size: 11px;
+    color: rgba(255,255,255,0.85);
+    text-align: center;
+    max-width: 70px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Friend snaps list */
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding: 8px 16px 6px;
+  }
+
+  .snap-item {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    gap: 14px;
+    cursor: pointer;
+    transition: background 0.1s;
+    position: relative;
+  }
+
+  .snap-item:active { background: rgba(255,255,255,0.05); }
+
+  .snap-item-avatar {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: #2a2a2a;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .snap-item-avatar.has-snap::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    border: 2.5px solid;
+    border-color: var(--snap-yellow);
+    animation: ringPulse 2s ease-in-out infinite;
+  }
+
+  .snap-item-avatar.has-snap.sponsored::after {
+    border-color: #ffaa00;
+    box-shadow: 0 0 8px rgba(255,170,0,0.4);
+  }
+
+  @keyframes ringPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  .snap-item-info { flex: 1; min-width: 0; }
+
+  .snap-item-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .sponsored-badge {
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--snap-yellow);
+    color: black;
+    padding: 1px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.3px;
+  }
+
+  .snap-item-sub {
+    font-size: 13px;
+    color: rgba(255,255,255,0.45);
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .snap-item-sub .new-snap-label {
+    color: var(--snap-yellow);
+    font-weight: 600;
+  }
+
+  .snap-item-time {
+    font-size: 11px;
+    color: rgba(255,255,255,0.3);
+    flex-shrink: 0;
+  }
+
+  .snap-icon {
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    background: var(--snap-yellow);
+    flex-shrink: 0;
+  }
+
+  /* ── SNAP VIEWER ── */
+  #snap-viewer {
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    z-index: 200;
+  }
+
+  .snap-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Progress bars */
+  .snap-progress {
+    position: absolute;
+    top: calc(var(--safe-top) + 8px);
+    left: 12px; right: 12px;
+    display: flex;
+    gap: 4px;
+    z-index: 10;
+  }
+
+  .progress-bar {
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.3);
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: white;
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.1s linear;
+  }
+
+  .progress-fill.active {
+    animation: progressAnim var(--duration, 6s) linear forwards;
+  }
+
+  @keyframes progressAnim {
+    from { width: 0%; }
+    to { width: 100%; }
+  }
+
+  /* Snap header */
+  .snap-header {
+    position: absolute;
+    top: calc(var(--safe-top) + 20px);
+    left: 12px; right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 10;
+    padding-top: 12px;
+  }
+
+  .snap-sender {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .snap-sender-avatar {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    border: 1.5px solid rgba(255,255,255,0.5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    overflow: hidden;
+  }
+
+  .snap-sender-info { }
+
+  .snap-sender-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: white;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .snap-sender-time {
+    font-size: 11px;
+    color: rgba(255,255,255,0.75);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  }
+
+  .snap-close-btn {
+    width: 36px; height: 36px;
+    background: rgba(0,0,0,0.35);
+    border: none;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+
+  .snap-close-btn svg { width: 18px; height: 18px; fill: white; }
+
+  /* ── SPONSORED SNAP OVERLAY ── */
+  .sponsored-snap-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  /* Sponsored label */
+  .sponsored-label {
+    position: absolute;
+    top: calc(var(--safe-top) + 70px);
+    left: 12px;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(8px);
+    border-radius: 6px;
+    padding: 4px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .sponsored-label-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--snap-yellow);
+    animation: sponsoredDot 1.5s ease-in-out infinite;
+  }
+
+  @keyframes sponsoredDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.7; transform: scale(0.8); }
+  }
+
+  .sponsored-label span {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.9);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  /* CTA panel - bottom */
+  .snap-cta-panel {
+    position: absolute;
+    bottom: calc(var(--safe-bottom) + 0px);
+    left: 0; right: 0;
+    padding: 20px 20px calc(var(--safe-bottom) + 24px);
+    background: linear-gradient(transparent, rgba(0,0,0,0.8) 40%);
+    z-index: 10;
+    pointer-events: auto;
+  }
+
+  .snap-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .snap-brand-logo {
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255,255,255,0.2);
+    overflow: hidden;
+  }
+
+  .snap-brand-logo img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+
+  .snap-brand-info { }
+
+  .snap-brand-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: white;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  }
+
+  .snap-brand-tagline {
+    font-size: 12px;
+    color: rgba(255,255,255,0.75);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  }
+
+  .snap-cta-btn {
+    width: 100%;
+    background: var(--snap-yellow);
+    border: none;
+    border-radius: 28px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 700;
+    color: black;
+    letter-spacing: -0.2px;
+    transition: transform 0.12s, background 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .snap-cta-btn:active { transform: scale(0.97); background: var(--snap-yellow-dark); }
+
+  .snap-cta-btn svg { width: 18px; height: 18px; }
+
+  .cta-swipe-hint {
+    text-align: center;
+    margin-top: 8px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  /* Tap zones */
+  .tap-zone-left, .tap-zone-right {
+    position: absolute;
+    top: 0; bottom: 80px;
+    width: 35%;
+    z-index: 8;
+    cursor: pointer;
+  }
+
+  .tap-zone-left { left: 0; }
+  .tap-zone-right { right: 0; }
+
+  /* ── SNAP IMAGE FILL ── */
+  .snap-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+
+  /* Placeholder snap content */
+  .snap-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .snap-placeholder-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    position: absolute;
+    inset: 0;
+  }
+
+  .snap-gradient-bg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  }
+
+  /* ── CHAT SCREEN ── */
+  #chat-screen {
+    background: var(--snap-black);
+    display: flex;
+    flex-direction: column;
+    color: white;
+  }
+
+  .chat-header {
+    padding: calc(var(--safe-top) + 16px) 20px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .chat-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .chat-list { flex: 1; overflow-y: auto; padding-bottom: 80px; }
+  .chat-list::-webkit-scrollbar { display: none; }
+
+  .chat-item {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    gap: 14px;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  .chat-item:active { background: rgba(255,255,255,0.05); }
+
+  .chat-avatar {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: #2a2a2a;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .chat-info { flex: 1; min-width: 0; }
+
+  .chat-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+  }
+
+  .chat-preview {
+    font-size: 13px;
+    color: rgba(255,255,255,0.45);
+    margin-top: 1px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-time {
+    font-size: 11px;
+    color: rgba(255,255,255,0.3);
+    flex-shrink: 0;
+  }
+
+  /* ── BITMOJI SCREEN placeholder ── */
+  #bitmoji-screen {
+    background: var(--snap-black);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    gap: 12px;
+  }
+
+  .bitmoji-big { font-size: 80px; margin-bottom: 8px; }
+
+  /* ── MAP SCREEN placeholder ── */
+  #map-screen {
+    background: #1a2a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    gap: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .map-fake {
+    position: absolute;
+    inset: 0;
+    background: 
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 40px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 40px),
+      linear-gradient(135deg, #1a2a1a 0%, #0f1f0f 100%);
+  }
+
+  /* ── REACTION ROW ── */
+  .reaction-row {
+    position: absolute;
+    bottom: calc(var(--safe-bottom) + 90px);
+    left: 16px; right: 16px;
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    z-index: 10;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.3s, transform 0.3s;
+  }
+
+  .reaction-row.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .reaction-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(255,255,255,0.25);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s;
+  }
+
+  .reaction-btn:active { transform: scale(1.2); background: rgba(255,255,255,0.3); }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: calc(var(--safe-bottom) + 80px);
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(30,30,30,0.92);
+    backdrop-filter: blur(12px);
+    border: 0.5px solid rgba(255,255,255,0.15);
+    border-radius: 22px;
+    padding: 10px 20px;
+    font-size: 14px;
+    color: white;
+    font-weight: 500;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes slideInUp {
+    from { transform: translateY(100%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  @keyframes slideInRight {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  #snap-viewer:not(.hidden) {
+    animation: slideInUp 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* Snap text overlay */
+  .snap-text-sticker {
+    position: absolute;
+    z-index: 6;
+    font-weight: 800;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  /* Snap timestamp */
+  .snap-timestamp {
+    position: absolute;
+    bottom: calc(var(--safe-bottom) + 130px);
+    right: 16px;
+    background: rgba(0,0,0,0.4);
+    backdrop-filter: blur(4px);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+    z-index: 10;
+  }
+
+  /* Swipe up arrow animation */
+  .swipe-arrow {
+    display: inline-block;
+    animation: bounceUp 1.5s ease-in-out infinite;
+  }
+
+  @keyframes bounceUp {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══ CAMERA SCREEN ══ -->
+  <div class="screen" id="camera-screen">
+    <div id="camera-viewfinder">
+      <div class="viewfinder-overlay"></div>
+      <div class="camera-ghost">👻</div>
+
+      <!-- Top controls -->
+      <div class="camera-top">
+        <button class="top-icon-btn" onclick="showToast('Flash off')">
+          <svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z"/></svg>
+        </button>
+        <div class="camera-search-pill" onclick="showToast('Search coming soon 👻')">
+          <svg width="14" height="14" fill="white" viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <span>Search</span>
+        </div>
+        <button class="top-icon-btn" onclick="showToast('Settings')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="white"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <!-- Capture bottom -->
+      <div class="camera-bottom">
+        <button class="side-cam-btn" onclick="showToast('Gallery')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="white" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="white"/><path d="M21 15l-5-5L5 21" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="capture-btn" onclick="showToast('📸 Snap!')"></button>
+        <button class="side-cam-btn" onclick="showToast('Flip camera')">
+          <svg viewBox="0 0 24 24"><path d="M20 7L16 3L12 7" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3v13a2 2 0 0 1-2 2H4" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/><path d="M4 17l4 4 4-4" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 21V8a2 2 0 0 1 2-2h10" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ STORIES / INBOX SCREEN ══ -->
+  <div class="screen hidden" id="stories-screen">
+    <div class="stories-header">
+      <h1>Snaps</h1>
+      <button class="top-icon-btn" onclick="showToast('Add friend')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7"/><line x1="19" y1="4" x2="19" y2="10"/><line x1="16" y1="7" x2="22" y2="7"/></svg>
+      </button>
+    </div>
+
+    <div class="stories-search-row">
+      <input class="stories-search-input" type="text" placeholder="Find friends or Stories…" readonly onclick="showToast('Search')">
+    </div>
+
+    <div class="stories-content">
+      <!-- Stories row -->
+      <div class="section-title">Stories</div>
+      <div class="stories-row">
+        <div class="story-bubble" onclick="openSnap('sponsored')">
+          <div class="story-avatar-wrap sponsored">
+            <div class="story-avatar" id="brand-story-avatar">
+              <img id="brand-story-img" src="" style="width:100%;height:100%;object-fit:cover;display:none;" alt="">
+              <span id="brand-story-emoji">🥃</span>
+            </div>
+          </div>
+          <span class="story-name" id="brand-story-name">WhiskyXL</span>
+        </div>
+        <div class="story-bubble" onclick="showToast('Sophie's story')">
+          <div class="story-avatar-wrap">
+            <div class="story-avatar">😊</div>
+          </div>
+          <span class="story-name">Sophie</span>
+        </div>
+        <div class="story-bubble" onclick="showToast('Tim's story')">
+          <div class="story-avatar-wrap viewed">
+            <div class="story-avatar">🤙</div>
+          </div>
+          <span class="story-name">Tim</span>
+        </div>
+        <div class="story-bubble" onclick="showToast('Emma's story')">
+          <div class="story-avatar-wrap">
+            <div class="story-avatar">🎉</div>
+          </div>
+          <span class="story-name">Emma</span>
+        </div>
+        <div class="story-bubble" onclick="showToast('Sven's story')">
+          <div class="story-avatar-wrap viewed">
+            <div class="story-avatar">🏋️</div>
+          </div>
+          <span class="story-name">Sven</span>
+        </div>
+      </div>
+
+      <!-- Friends snaps -->
+      <div class="section-title">Friends</div>
+
+      <!-- SPONSORED SNAP - highlighted -->
+      <div class="snap-item" onclick="openSnap('sponsored')" style="background: rgba(255,252,0,0.04); border-left: 2px solid rgba(255,252,0,0.3);">
+        <div class="snap-item-avatar has-snap sponsored" style="font-size:24px;" id="brand-inbox-avatar">
+          <img id="brand-inbox-img" src="" style="width:100%;height:100%;object-fit:cover;display:none;border-radius:50%;" alt="">
+          <span id="brand-inbox-emoji">🥃</span>
+        </div>
+        <div class="snap-item-info">
+          <div class="snap-item-name">
+            <span id="brand-inbox-name">WhiskyXL</span>
+            <span class="sponsored-badge">Sponsored</span>
+          </div>
+          <div class="snap-item-sub">
+            <div class="snap-icon"></div>
+            <span class="new-snap-label">New Snap • Tap to view</span>
+          </div>
+        </div>
+        <div class="snap-item-time">now</div>
+      </div>
+
+      <div class="snap-item" onclick="showToast('Sophie sent a snap!')">
+        <div class="snap-item-avatar has-snap">😊</div>
+        <div class="snap-item-info">
+          <div class="snap-item-name">Sophie_xo</div>
+          <div class="snap-item-sub">
+            <div class="snap-icon"></div>
+            <span class="new-snap-label">New Snap</span>
+          </div>
+        </div>
+        <div class="snap-item-time">2m</div>
+      </div>
+
+      <div class="snap-item" onclick="showToast('Tim sent a chat!')">
+        <div class="snap-item-avatar">🤙</div>
+        <div class="snap-item-info">
+          <div class="snap-item-name">TimBro</div>
+          <div class="snap-item-sub">You • Opened</div>
+        </div>
+        <div class="snap-item-time">14m</div>
+      </div>
+
+      <div class="snap-item" onclick="showToast('Emma sent a snap!')">
+        <div class="snap-item-avatar has-snap">🎉</div>
+        <div class="snap-item-info">
+          <div class="snap-item-name">Emma.nl</div>
+          <div class="snap-item-sub">
+            <div class="snap-icon"></div>
+            <span class="new-snap-label">New Snap</span>
+          </div>
+        </div>
+        <div class="snap-item-time">1h</div>
+      </div>
+
+      <div class="snap-item" onclick="showToast('Jasmine sent a chat')">
+        <div class="snap-item-avatar">👩</div>
+        <div class="snap-item-info">
+          <div class="snap-item-name">Jasmine</div>
+          <div class="snap-item-sub">Haha ja echt 😂</div>
+        </div>
+        <div class="snap-item-time">2h</div>
+      </div>
+
+      <div class="snap-item" onclick="showToast('Group snap')">
+        <div class="snap-item-avatar" style="font-size:18px;">👥</div>
+        <div class="snap-item-info">
+          <div class="snap-item-name">Squad 🔥</div>
+          <div class="snap-item-sub">Sven: Wie is er vanavond?</div>
+        </div>
+        <div class="snap-item-time">3h</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ CHAT SCREEN ══ -->
+  <div class="screen hidden" id="chat-screen">
+    <div class="chat-header">
+      <h1>Chat</h1>
+      <button class="top-icon-btn" onclick="showToast('New chat')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </button>
+    </div>
+    <div class="chat-list">
+      <div class="chat-item" onclick="showToast('Chat with Sophie')">
+        <div class="chat-avatar">😊</div>
+        <div class="chat-info">
+          <div class="chat-name">Sophie_xo</div>
+          <div class="chat-preview">Haha ja precies!! 😂</div>
+        </div>
+        <div class="chat-time">just now</div>
+      </div>
+      <div class="chat-item" onclick="showToast('Chat with Tim')">
+        <div class="chat-avatar">🤙</div>
+        <div class="chat-info">
+          <div class="chat-name">TimBro</div>
+          <div class="chat-preview">Vanavond 8 uur?</div>
+        </div>
+        <div class="chat-time">10m</div>
+      </div>
+      <div class="chat-item" onclick="showToast('Squad chat')">
+        <div class="chat-avatar" style="font-size:20px;">👥</div>
+        <div class="chat-info">
+          <div class="chat-name">Squad 🔥</div>
+          <div class="chat-preview">Sven: check dit 🤯</div>
+        </div>
+        <div class="chat-time">25m</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ MAP SCREEN ══ -->
+  <div class="screen hidden" id="map-screen">
+    <div class="map-fake"></div>
+    <div style="position:relative;z-index:1;text-align:center;">
+      <div style="font-size:48px;margin-bottom:12px;">🗺️</div>
+      <p style="font-size:16px;font-weight:600;color:white;">Snap Map</p>
+      <p style="font-size:13px;color:rgba(255,255,255,0.5);margin-top:4px;">See where your friends are</p>
+    </div>
+  </div>
+
+  <!-- ══ BITMOJI SCREEN ══ -->
+  <div class="screen hidden" id="bitmoji-screen">
+    <div style="padding-top:var(--safe-top);"></div>
+    <div class="bitmoji-big">👾</div>
+    <p style="font-size:17px;font-weight:600;">Your Profile</p>
+    <p style="font-size:13px;color:rgba(255,255,255,0.5);">Edit Bitmoji</p>
+  </div>
+
+  <!-- ══ BOTTOM NAV ══ -->
+  <div id="bottom-nav">
+    <div class="nav-item" onclick="switchScreen('map-screen', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:rgba(255,255,255,0.5);stroke:none;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      <span>Map</span>
+    </div>
+    <div class="nav-item" onclick="switchScreen('stories-screen', this)">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+      <span>Snaps</span>
+    </div>
+    <div class="nav-item nav-camera active" onclick="switchScreen('camera-screen', this)">
+      <div style="width:42px;height:42px;background:var(--snap-yellow);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:-4px 0 2px;">
+        <svg viewBox="0 0 24 24" style="fill:black;width:22px;height:22px;"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z"/><path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+      </div>
+      <div class="snap-dot"></div>
+    </div>
+    <div class="nav-item" onclick="switchScreen('chat-screen', this)">
+      <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+      <span>Chat</span>
+    </div>
+    <div class="nav-item" onclick="switchScreen('bitmoji-screen', this)">
+      <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+      <span>Profile</span>
+    </div>
+  </div>
+
+  <!-- ══ SNAP VIEWER ══ -->
+  <div class="screen hidden" id="snap-viewer">
+
+    <!-- Media background -->
+    <div class="snap-bg" id="snap-bg-fill">
+      <!-- Placeholder gradient when no image -->
+      <div class="snap-gradient-bg" id="snap-gradient"></div>
+      <!-- Actual snap image (set via JS) -->
+      <img id="snap-media-img" class="snap-media" src="" alt="" style="display:none;">
+    </div>
+
+    <!-- Sponsored overlay elements -->
+    <div class="sponsored-snap-overlay">
+      <div class="sponsored-label">
+        <div class="sponsored-label-dot"></div>
+        <span>Sponsored</span>
+      </div>
+    </div>
+
+    <!-- Snap text / sticker -->
+    <div class="snap-text-sticker" id="snap-sticker" style="top:38%;left:50%;transform:translateX(-50%);font-size:28px;color:white;"></div>
+
+    <!-- Progress bar -->
+    <div class="snap-progress">
+      <div class="progress-bar"><div class="progress-fill" id="prog-fill-0"></div></div>
+    </div>
+
+    <!-- Header -->
+    <div class="snap-header">
+      <div class="snap-sender">
+        <div class="snap-sender-avatar" id="snap-sender-avatar">
+          <img id="snap-sender-avatar-img" src="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:none;" alt="">
+          <span id="snap-sender-avatar-emoji">🥃</span>
+        </div>
+        <div class="snap-sender-info">
+          <div class="snap-sender-name" id="snap-sender-name">
+            WhiskyXL
+            <span class="sponsored-badge">Ad</span>
+          </div>
+          <div class="snap-sender-time">Sponsored • Just now</div>
+        </div>
+      </div>
+      <button class="snap-close-btn" onclick="closeSnap()">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <!-- Timestamp -->
+    <div class="snap-timestamp" id="snap-timestamp">🔥 Today</div>
+
+    <!-- Reaction row -->
+    <div class="reaction-row" id="reaction-row">
+      <button class="reaction-btn" onclick="react('😍')">😍</button>
+      <button class="reaction-btn" onclick="react('🔥')">🔥</button>
+      <button class="reaction-btn" onclick="react('😂')">😂</button>
+      <button class="reaction-btn" onclick="react('😮')">😮</button>
+      <button class="reaction-btn" onclick="react('👀')">👀</button>
+    </div>
+
+    <!-- CTA -->
+    <div class="snap-cta-panel" id="snap-cta-panel">
+      <div class="snap-brand-row">
+        <div class="snap-brand-logo" id="snap-brand-logo">
+          <img id="snap-brand-logo-img" src="" style="width:100%;height:100%;object-fit:cover;border-radius:8px;display:none;" alt="">
+          <span id="snap-brand-logo-emoji">🥃</span>
+        </div>
+        <div class="snap-brand-info">
+          <div class="snap-brand-name" id="snap-brand-name">WhiskyXL</div>
+          <div class="snap-brand-tagline" id="snap-brand-tagline">The world's finest spirits</div>
+        </div>
+      </div>
+      <button class="snap-cta-btn" id="snap-cta-btn" onclick="handleCTA()">
+        <svg viewBox="0 0 24 24" fill="black"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+        <span id="snap-cta-text">Shop Now — Exclusive Deal</span>
+      </button>
+      <div class="cta-swipe-hint">
+        <span class="swipe-arrow">↑</span> Swipe up to shop
+      </div>
+    </div>
+
+    <!-- Tap zones -->
+    <div class="tap-zone-left" onclick="closeSnap()"></div>
+    <div class="tap-zone-right" onclick="showReactions()"></div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+// ── CONFIG: Edit this to customize the sponsored snap ──
+const SNAP_CONFIG = {
+  brandName: 'WhiskyXL',
+  brandTagline: 'De beste whisky's, nu met korting',
+  brandEmoji: '🥃',
+  brandLogoUrl: '',   // set via ?logo= param or leave empty
+  snapImageUrl: '',   // set via ?snap= param or leave empty
+  ctaText: 'Shop Now — Exclusieve Deal',
+  ctaUrl: 'https://whiskyxl.nl',
+  snapText: '',
+  gradientFrom: '#1a0a00',
+  gradientTo: '#4a2800',
+};
+
+// Allow URL params to override
+const params = new URLSearchParams(location.search);
+if (params.get('brand')) SNAP_CONFIG.brandName = params.get('brand');
+if (params.get('tagline')) SNAP_CONFIG.brandTagline = params.get('tagline');
+if (params.get('cta')) SNAP_CONFIG.ctaText = params.get('cta');
+if (params.get('url')) SNAP_CONFIG.ctaUrl = params.get('url');
+if (params.get('text')) SNAP_CONFIG.snapText = params.get('text');
+if (params.get('logo')) SNAP_CONFIG.brandLogoUrl = params.get('logo');
+if (params.get('snap')) SNAP_CONFIG.snapImageUrl = params.get('snap');
+if (params.get('emoji')) SNAP_CONFIG.brandEmoji = params.get('emoji');
+
+// Apply config to DOM
+function applyConfig() {
+  const n = SNAP_CONFIG.brandName;
+  const e = SNAP_CONFIG.brandEmoji;
+
+  // Inbox
+  document.getElementById('brand-inbox-name').textContent = n;
+  document.getElementById('brand-inbox-emoji').textContent = e;
+  document.getElementById('brand-story-name').textContent = n;
+  document.getElementById('brand-story-emoji').textContent = e;
+
+  // Snap viewer
+  document.getElementById('snap-sender-name').innerHTML =
+    n + ' <span class="sponsored-badge">Ad</span>';
+  document.getElementById('snap-sender-avatar-emoji').textContent = e;
+  document.getElementById('snap-brand-name').textContent = n;
+  document.getElementById('snap-brand-tagline').textContent = SNAP_CONFIG.brandTagline;
+  document.getElementById('snap-brand-logo-emoji').textContent = e;
+  document.getElementById('snap-cta-text').textContent = SNAP_CONFIG.ctaText;
+  document.getElementById('snap-sticker').textContent = SNAP_CONFIG.snapText;
+
+  // Set gradient
+  const grad = document.getElementById('snap-gradient');
+  grad.style.background = `linear-gradient(135deg, ${SNAP_CONFIG.gradientFrom} 0%, ${SNAP_CONFIG.gradientTo} 100%)`;
+
+  // Set images if provided
+  function setImg(imgId, emojiId, url) {
+    if (url) {
+      const img = document.getElementById(imgId);
+      img.src = url;
+      img.style.display = 'block';
+      document.getElementById(emojiId).style.display = 'none';
+    }
+  }
+
+  setImg('brand-inbox-img', 'brand-inbox-emoji', SNAP_CONFIG.brandLogoUrl);
+  setImg('brand-story-img', 'brand-story-emoji', SNAP_CONFIG.brandLogoUrl);
+  setImg('snap-sender-avatar-img', 'snap-sender-avatar-emoji', SNAP_CONFIG.brandLogoUrl);
+  setImg('snap-brand-logo-img', 'snap-brand-logo-emoji', SNAP_CONFIG.brandLogoUrl);
+
+  // Snap image
+  if (SNAP_CONFIG.snapImageUrl) {
+    const snapImg = document.getElementById('snap-media-img');
+    snapImg.src = SNAP_CONFIG.snapImageUrl;
+    snapImg.style.display = 'block';
+    document.getElementById('snap-gradient').style.display = 'none';
+  }
+}
+
+// ── NAVIGATION ──
+let currentScreen = 'camera-screen';
+
+function switchScreen(screenId, navEl) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.add('hidden');
+  });
+  document.getElementById(screenId).classList.remove('hidden');
+  currentScreen = screenId;
+
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (navEl) navEl.classList.add('active');
+
+  // Hide bottom nav in snap viewer
+  document.getElementById('bottom-nav').style.display = 'flex';
+}
+
+// ── SNAP VIEWER ──
+let snapTimer = null;
+let progressTimer = null;
+
+function openSnap(type) {
+  const viewer = document.getElementById('snap-viewer');
+  viewer.classList.remove('hidden');
+  document.getElementById('bottom-nav').style.display = 'none';
+
+  // Start progress bar
+  const fill = document.getElementById('prog-fill-0');
+  fill.style.animation = 'none';
+  fill.offsetHeight; // reflow
+  fill.style.setProperty('--duration', '8s');
+  fill.classList.add('active');
+
+  // Auto-close after duration
+  snapTimer = setTimeout(closeSnap, 8000);
+
+  // Show reactions after 1.5s
+  setTimeout(() => {
+    document.getElementById('reaction-row').classList.add('visible');
+  }, 1500);
+}
+
+function closeSnap() {
+  clearTimeout(snapTimer);
+  const viewer = document.getElementById('snap-viewer');
+  viewer.classList.add('hidden');
+  document.getElementById('bottom-nav').style.display = 'flex';
+  document.getElementById('reaction-row').classList.remove('visible');
+
+  // Reset progress
+  const fill = document.getElementById('prog-fill-0');
+  fill.classList.remove('active');
+  fill.style.animation = 'none';
+
+  // Mark as viewed in inbox
+  const sponsoredItem = document.querySelector('.snap-item-avatar.has-snap.sponsored');
+  if (sponsoredItem) {
+    sponsoredItem.classList.remove('has-snap');
+    sponsoredItem.parentElement.nextElementSibling &&
+    document.querySelector('.snap-item .new-snap-label') &&
+    (document.querySelector('.snap-item .new-snap-label').textContent = 'Opened');
+  }
+}
+
+function showReactions() {
+  const row = document.getElementById('reaction-row');
+  row.classList.toggle('visible');
+}
+
+function react(emoji) {
+  showToast(emoji + ' Reaction sent!');
+  document.getElementById('reaction-row').classList.remove('visible');
+  setTimeout(closeSnap, 800);
+}
+
+function handleCTA() {
+  const url = SNAP_CONFIG.ctaUrl;
+  showToast('Opening ' + SNAP_CONFIG.brandName + '... 🚀');
+  setTimeout(() => {
+    window.open(url, '_blank');
+  }, 400);
+}
+
+// ── TOAST ──
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ── INIT ──
+applyConfig();
+</script>
+</body>
+</html>
